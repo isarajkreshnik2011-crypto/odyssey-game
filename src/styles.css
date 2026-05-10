@@ -1,0 +1,409 @@
+/* ─── Variables ─────────────────────────────────────────────── */
+:root {
+  --bg:       #050d1a;
+  --panel:    rgba(6, 18, 38, 0.82);
+  --gold:     #d4a648;
+  --gold-hi:  #f5c660;
+  --text:     #f0ecd8;
+  --dim:      #8899aa;
+  --green:    #50fa7b;
+  --yellow:   #f1fa8c;
+  --red:      #ff5555;
+  --blue-hi:  #6699ff;
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  font-family: Georgia, 'Times New Roman', serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  overflow-x: hidden;
+}
+
+/* ─── Three.js canvas ───────────────────────────────────────── */
+.ocean-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+}
+.ocean-bg canvas {
+  display: block;
+  width: 100% !important;
+  height: 100% !important;
+}
+
+/* ─── Screen shells ─────────────────────────────────────────── */
+.screen {
+  position: relative;
+  z-index: 1;
+  max-width: 760px;
+  margin: 0 auto;
+  padding: 1.5rem 1.75rem 2rem;
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  backdrop-filter: blur(14px);
+  border-left: 1px solid rgba(212,166,72,0.12);
+  border-right: 1px solid rgba(212,166,72,0.12);
+}
+
+/* ─── Animations ────────────────────────────────────────────── */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(14px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes fadeOut {
+  from { opacity: 1; }
+  to   { opacity: 0; transform: translateY(-8px); }
+}
+@keyframes flipIn {
+  from { opacity: 0; transform: perspective(500px) rotateX(-70deg); }
+  to   { opacity: 1; transform: perspective(500px) rotateX(0deg); }
+}
+@keyframes slideChoice {
+  from { opacity: 0; transform: translateX(-24px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50%       { opacity: 0; }
+}
+@keyframes particlePop {
+  0%   { opacity: 1; transform: scale(var(--s, 1)); }
+  100% { opacity: 0; transform: scale(0); }
+}
+@keyframes shake {
+  0%,100% { transform: translateX(0); }
+  12%,60% { transform: translateX(-7px); }
+  36%,84% { transform: translateX(7px); }
+}
+@keyframes glow {
+  0%,100% { box-shadow: 0 0 16px rgba(212,166,72,0.4), 0 4px 30px rgba(0,0,0,0.5); }
+  50%      { box-shadow: 0 0 32px rgba(212,166,72,0.7), 0 4px 30px rgba(0,0,0,0.5); }
+}
+@keyframes crewBarPulse {
+  0%,100% { opacity: 1; }
+  50%      { opacity: 0.75; }
+}
+@keyframes deltaFly {
+  0%   { opacity: 1; transform: translateY(0); }
+  100% { opacity: 0; transform: translateY(-30px); }
+}
+
+.fade-in  { animation: fadeIn  0.4s ease forwards; }
+.fade-out { animation: fadeOut 0.35s ease forwards; }
+.shake    { animation: shake   0.65s ease; }
+
+/* ─── HUD ───────────────────────────────────────────────────── */
+.hud {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 0.6rem;
+  border-bottom: 1px solid rgba(212,166,72,0.2);
+  margin-bottom: 0.5rem;
+  flex-shrink: 0;
+}
+.hud-crew {
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
+  position: relative;
+}
+.hud-label { font-size: 0.75rem; color: var(--dim); letter-spacing: 0.12em; text-transform: uppercase; }
+.hud-crew-count {
+  font-size: 1.6rem;
+  font-weight: bold;
+  transition: color 0.6s ease;
+  line-height: 1;
+}
+.hud-slash { font-size: 0.85rem; color: var(--dim); }
+.crew-delta {
+  font-size: 1rem;
+  font-weight: bold;
+  animation: deltaFly 2s ease forwards;
+  position: absolute;
+  left: 3.5rem;
+  top: -4px;
+}
+.delta-pos { color: var(--green); }
+.delta-neg { color: var(--red); }
+
+.hud-right { display: flex; align-items: center; gap: 0.75rem; }
+.act-badge {
+  font-size: 0.72rem;
+  color: var(--gold);
+  border: 1px solid rgba(212,166,72,0.35);
+  padding: 0.2rem 0.6rem;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+}
+.mute-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  font-size: 1.15rem;
+  opacity: 0.75;
+  transition: opacity 0.2s;
+}
+.mute-btn:hover { opacity: 1; }
+
+/* ─── Bars ──────────────────────────────────────────────────── */
+.crew-bar-track {
+  height: 3px;
+  background: rgba(255,255,255,0.06);
+  margin-bottom: 0.35rem;
+  flex-shrink: 0;
+}
+.crew-bar-fill {
+  height: 100%;
+  transition: width 1s ease, background 0.7s ease;
+  animation: crewBarPulse 3s ease infinite;
+}
+.progress-track {
+  height: 2px;
+  background: rgba(255,255,255,0.04);
+  margin-bottom: 1.6rem;
+  flex-shrink: 0;
+}
+.progress-fill {
+  height: 100%;
+  background: linear-gradient(90deg, var(--gold), var(--gold-hi));
+  transition: width 0.8s ease;
+}
+
+/* ─── Story body ────────────────────────────────────────────── */
+.story-body {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+.encounter-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1rem;
+  flex-wrap: wrap;
+}
+.encounter-title {
+  color: var(--gold);
+  font-size: clamp(1.4rem, 4vw, 2rem);
+  letter-spacing: 0.02em;
+  line-height: 1.2;
+  transform-origin: top left;
+  animation: flipIn 0.5s ease forwards;
+}
+.flip-in { animation: flipIn 0.5s ease forwards; }
+
+.theme-chip {
+  font-size: 0.72rem;
+  color: var(--dim);
+  border: 1px solid rgba(136,153,170,0.3);
+  padding: 0.2rem 0.55rem;
+  white-space: nowrap;
+  letter-spacing: 0.08em;
+  flex-shrink: 0;
+  margin-top: 0.3rem;
+}
+
+/* ─── Narration ─────────────────────────────────────────────── */
+.narration {
+  font-size: clamp(1rem, 2.2vw, 1.15rem);
+  line-height: 1.8;
+  color: #ddd8c8;
+  flex: 1;
+  margin-bottom: 2rem;
+}
+.tw-cursor {
+  display: inline-block;
+  color: var(--gold);
+  animation: blink 0.6s infinite;
+  margin-left: 1px;
+}
+
+/* ─── Choices ───────────────────────────────────────────────── */
+.choices {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-top: auto;
+}
+.choices .choice {
+  opacity: 0;
+  animation: none;
+}
+.choices-visible .choice {
+  animation: slideChoice 0.35s ease forwards;
+  animation-delay: var(--delay, 0s);
+}
+
+.choice {
+  background: rgba(10, 25, 50, 0.7);
+  color: var(--text);
+  border: 1px solid rgba(212,166,72,0.35);
+  padding: 0.9rem 1.2rem;
+  font-family: inherit;
+  font-size: clamp(0.9rem, 2vw, 1rem);
+  cursor: pointer;
+  text-align: left;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  transition: background 0.18s, border-color 0.18s, box-shadow 0.18s;
+
+  /* 3D CSS */
+  transform: perspective(600px) rotateX(0deg) translateZ(0);
+  transition: transform 0.15s ease, background 0.15s, border-color 0.15s, box-shadow 0.15s;
+}
+.choice:hover {
+  background: rgba(212,166,72,0.1);
+  border-color: var(--gold);
+  transform: perspective(600px) rotateX(-6deg) translateY(-3px) translateZ(8px);
+  box-shadow: 0 8px 24px rgba(0,0,0,0.45), 0 0 20px rgba(212,166,72,0.18);
+}
+.choice:active {
+  transform: perspective(600px) rotateX(4deg) translateY(1px);
+  box-shadow: 0 2px 6px rgba(0,0,0,0.4);
+}
+.choice-icon {
+  color: var(--gold);
+  font-size: 1.3rem;
+  line-height: 1;
+  flex-shrink: 0;
+  transition: transform 0.15s;
+}
+.choice:hover .choice-icon { transform: translateX(4px); }
+.choice-text { flex: 1; }
+
+.choice.primary {
+  text-align: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #b8892a, var(--gold));
+  color: #0a0500;
+  font-weight: bold;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  font-size: 0.95rem;
+  border-color: var(--gold-hi);
+}
+.choice.primary:hover {
+  background: linear-gradient(135deg, var(--gold), var(--gold-hi));
+  transform: perspective(600px) rotateX(-6deg) translateY(-3px) translateZ(12px);
+}
+.glow-btn { animation: glow 2.5s ease infinite; }
+
+/* ─── Title screen ──────────────────────────────────────────── */
+.title-screen {
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  gap: 0;
+}
+.title-3d-wrapper {
+  transform-style: preserve-3d;
+  perspective: 800px;
+  margin-bottom: 3rem;
+}
+.title-eyebrow {
+  font-size: 0.85rem;
+  color: var(--dim);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+}
+.title-main {
+  font-size: clamp(3rem, 10vw, 5.5rem);
+  color: var(--gold);
+  letter-spacing: 0.06em;
+  line-height: 0.95;
+  text-shadow: 0 0 60px rgba(212,166,72,0.3);
+}
+.title-sub {
+  font-size: clamp(1rem, 3vw, 1.5rem);
+  color: var(--dim);
+  font-style: italic;
+  letter-spacing: 0.08em;
+  margin-bottom: 1rem;
+}
+.tagline {
+  font-size: 1rem;
+  color: rgba(212,166,72,0.7);
+  letter-spacing: 0.05em;
+}
+.credit {
+  margin-top: 2rem;
+  font-size: 0.85rem;
+  color: var(--dim);
+  font-style: italic;
+}
+
+/* ─── Ending screen ─────────────────────────────────────────── */
+.ending-screen {
+  justify-content: center;
+}
+.ending-badge {
+  font-size: 0.75rem;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  padding: 0.25rem 0.8rem;
+  border-width: 1px;
+  border-style: solid;
+  display: inline-block;
+  margin-bottom: 1.2rem;
+}
+.ending-A { color: var(--gold); border-color: var(--gold); }
+.ending-B { color: var(--yellow); border-color: var(--yellow); }
+.ending-C { color: var(--red); border-color: var(--red); }
+
+.ending-stats {
+  display: flex;
+  gap: 1.5rem;
+  margin: 1.8rem 0 2.5rem;
+  flex-wrap: wrap;
+}
+.stat-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: rgba(255,255,255,0.04);
+  border: 1px solid rgba(255,255,255,0.08);
+  padding: 0.9rem 1.4rem;
+  flex: 1;
+  min-width: 90px;
+}
+.stat-num {
+  font-size: 2rem;
+  font-weight: bold;
+  line-height: 1;
+}
+.stat-label {
+  font-size: 0.7rem;
+  color: var(--dim);
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-top: 0.3rem;
+}
+
+/* ─── Particles ─────────────────────────────────────────────── */
+.particle {
+  position: fixed;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 999;
+  animation: particlePop 1s ease-out forwards;
+}
+.p-gold { background: var(--gold); box-shadow: 0 0 8px var(--gold-hi); }
+.p-red  { background: var(--red);  box-shadow: 0 0 8px #ff9999; }
+
+/* ─── Responsive ────────────────────────────────────────────── */
+@media (max-width: 600px) {
+  .screen { padding: 1rem 1rem 1.5rem; }
+  .encounter-header { flex-direction: column; }
+  .ending-stats { gap: 0.75rem; }
+}
